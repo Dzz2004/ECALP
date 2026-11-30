@@ -54,7 +54,8 @@ def main(args):
                     image_features, text_features, args.k_text, args.k_image, args.k_fewshot,
                     args.gamma, args.alpha, fewshot_image_features=few_shot_image_features,
                     fewshot_labels=few_shot_labels, max_iter=args.num_iterations,
-                    include_image_image_edges=not args.disable_image_image_edges)
+                    include_image_image_edges=not getattr(args, 'disable_image_image_edges', False),
+                    context_reweight=getattr(args, 'context_reweight', True))
 
                 # ----------------- Accuracy Calculation -----------------
                 gt = gts[i]
@@ -117,6 +118,8 @@ if __name__ == '__main__':
         action='store_true',
         help='Disable test image-to-image graph edges for ablation'
     )
+    parser.add_argument('--no-context-reweight', dest='context_reweight', action='store_false',
+                        help='Use cosine similarity for test image-to-image edges (default: context reweighting)')
 
     # Zero-shot or Few-shot
     parser.add_argument('--mode', type=str, choices=['ZS', 'FS'], default='ZS', help='Zero-shot (ZS) or Few-shot (FS) mode')
