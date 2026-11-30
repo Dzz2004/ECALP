@@ -16,6 +16,7 @@
 | 按成员整理的汇报材料 | [presentation/](presentation/README.md) |
 | A 的关键图表、原图案例与演示 | [presentation/A/](presentation/A/README.md) |
 | 展示流程与原图推理准备 | [演示说明](docs/PRESENTATION.md) |
+| 图像间混合相似度的实验和结果 | [混合相似度实验](results/hybrid_similarity.md) |
 
 ## 研究内容与分工
 
@@ -28,7 +29,7 @@
 | C | 上下文感知边权重消融 | 特征维度重加权贡献多少？ | `exp/context-reweight` |
 | D | 标签传播与 DTD Few-shot 对比 | 少量真实标签能带来多少帮助？ | `exp/label-propagation` |
 
-目前主分支已收录 A 的实验与展示材料。B/C/D 的消融和 Few-shot 结果待各自实验完成后汇总。
+主分支已收录 A 的主结果与展示材料、B/C 的消融和 D 的 Few-shot 实验。
 
 ECALP 的整体流程是：在冻结的 CLIP 特征上，连接类别文本、已观察的测试图像和可选的少样本支持集，通过动态扩图、上下文重加权与迭代标签传播完成分类。
 
