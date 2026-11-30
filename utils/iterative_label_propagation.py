@@ -139,11 +139,16 @@ def knn_to_weighted_adj_matrix(knn, s, num_nodes):
     return W
 
 
-def _image_similarity(keys, queries, text_features, context_reweight):
-    if context_reweight:
+def _image_similarity(keys, queries, text_features, context_reweight_mix):
+    if context_reweight_mix == 1.0:
         return edge_reweighting(keys, queries, text_features, k=None, return_full=True, force_1=True)
 
-    return F.normalize(queries, dim=1) @ F.normalize(keys, dim=1).t()
+    cosine = F.normalize(queries, dim=1) @ F.normalize(keys, dim=1).t()
+    if context_reweight_mix == 0.0:
+        return cosine
+
+    reweighted = edge_reweighting(keys, queries, text_features, k=None, return_full=True, force_1=True)
+    return torch.lerp(cosine, reweighted, context_reweight_mix)
 
 
 def _top_image_neighbors(scores, k):
@@ -153,7 +158,8 @@ def _top_image_neighbors(scores, k):
 
 
 def dynamic_graph_expansion(features, clf, fewshot_features, k_text, k_image, k_fewshot,
-                            include_image_image_edges=True, *, context_reweight=True):
+                            include_image_image_edges=True, *, context_reweight=True,
+                            context_reweight_mix=None):
     """
     Creates graph edges with separate KNN computations for image-image, image-text, and image-fewshot relations.
 
@@ -167,6 +173,10 @@ def dynamic_graph_expansion(features, clf, fewshot_features, k_text, k_image, k_
     num_classes = clf.shape[0]  # Number of text features
     num_features = features.shape[0]  # Number of image features
 
+    mix = float(context_reweight) if context_reweight_mix is None else context_reweight_mix
+    if not 0.0 <= mix <= 1.0:
+        raise ValueError('context_reweight_mix must be in [0, 1]')
+
     # Determine if this is the first time creating the graph
     first_time = (sim_im2im_store is None) or (num_features == 2)
 
@@ -177,14 +187,14 @@ def dynamic_graph_expansion(features, clf, fewshot_features, k_text, k_image, k_
     k_cached = min(k_image, num_features - 1)
     k_im2im = min(k_image, num_features)
     if first_time:
-        sim_full = _image_similarity(features, features, clf, context_reweight)
+        sim_full = _image_similarity(features, features, clf, mix)
         sim_im2im_store, knn_im2im_store = _top_image_neighbors(sim_full[:-1, :-1], k_cached)
         temporary_column = sim_full[:-1, -1:]
         temporary_row = sim_full[-1:]
     else:
         # Reweighting applies to queries, so the new rows and columns can differ.
-        new_columns = _image_similarity(features[-2:], features[:-2], clf, context_reweight)
-        new_rows = _image_similarity(features, features[-2:], clf, context_reweight)
+        new_columns = _image_similarity(features[-2:], features[:-2], clf, mix)
+        new_rows = _image_similarity(features, features[-2:], clf, mix)
 
         candidates = torch.cat((sim_im2im_store, new_columns[:, :1]), dim=1)
         new_index = knn_im2im_store.new_full((num_features - 2, 1), num_features - 2)
@@ -276,7 +286,8 @@ def dynamic_graph_expansion(features, clf, fewshot_features, k_text, k_image, k_
 
 def iterative_label_propagation(image_features, text_features, k_text, k_image,
                                                     k_fewshot, gamma, alpha, max_iter=3, fewshot_image_features=None,
-                                                    fewshot_labels=None, include_image_image_edges=True, *, context_reweight=True):
+                                                    fewshot_labels=None, include_image_image_edges=True, *,
+                                                    context_reweight=True, context_reweight_mix=None):
     """
     Performs iterative transductive label propagation.
 
@@ -294,6 +305,8 @@ def iterative_label_propagation(image_features, text_features, k_text, k_image,
         include_image_image_edges (bool, optional): Whether image-image edges
             are included in the graph. Defaults to True.
         context_reweight (bool, optional): Reweight test image-to-image similarities. Defaults to True.
+        context_reweight_mix (float, optional): Share of context-reweighted similarity in [0, 1].
+            Overrides context_reweight when provided.
 
     Returns:
         torch.Tensor: Predicted labels for the image features, along with timing information.
@@ -317,6 +330,7 @@ def iterative_label_propagation(image_features, text_features, k_text, k_image,
         knn, sim = dynamic_graph_expansion(
             image_features, text_features, fewshot_image_features, k_text, k_image, k_fewshot,
             include_image_image_edges=include_image_image_edges, context_reweight=context_reweight,
+            context_reweight_mix=context_reweight_mix,
         )
 
         # Create masks for different types of nearest neighbors, different scaling factors apply
@@ -334,6 +348,7 @@ def iterative_label_propagation(image_features, text_features, k_text, k_image,
         knn, sim = dynamic_graph_expansion(
             image_features, text_features, None, k_text, k_image, 0,
             include_image_image_edges=include_image_image_edges, context_reweight=context_reweight,
+            context_reweight_mix=context_reweight_mix,
         )
         num_fewshot = 0                   # Set to 0, in case that the code crashed before and this var is not
         mask_knn = knn < num_class        # KNNs that falls within the classes
