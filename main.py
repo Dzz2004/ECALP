@@ -55,7 +55,8 @@ def main(args):
                     args.gamma, args.alpha, fewshot_image_features=few_shot_image_features,
                     fewshot_labels=few_shot_labels, max_iter=args.num_iterations,
                     include_image_image_edges=not getattr(args, 'disable_image_image_edges', False),
-                    context_reweight=getattr(args, 'context_reweight', True))
+                    context_reweight=getattr(args, 'context_reweight', True),
+                    context_reweight_mix=getattr(args, 'context_reweight_mix', None))
 
                 # ----------------- Accuracy Calculation -----------------
                 gt = gts[i]
@@ -118,13 +119,18 @@ if __name__ == '__main__':
         action='store_true',
         help='Disable test image-to-image graph edges for ablation'
     )
-    parser.add_argument('--no-context-reweight', dest='context_reweight', action='store_false',
-                        help='Use cosine similarity for test image-to-image edges (default: context reweighting)')
+    similarity = parser.add_mutually_exclusive_group()
+    similarity.add_argument('--no-context-reweight', dest='context_reweight', action='store_false',
+                            help='Use cosine similarity for test image-to-image edges')
+    similarity.add_argument('--context-reweight-mix', type=float, metavar='FRACTION',
+                            help='Fraction in [0, 1] of context-reweighted image similarity')
 
     # Zero-shot or Few-shot
     parser.add_argument('--mode', type=str, choices=['ZS', 'FS'], default='ZS', help='Zero-shot (ZS) or Few-shot (FS) mode')
     parser.add_argument('--num_shots', type=int, default=16, help='Number of few-shot examples per class')
 
     args = parser.parse_args()
+    if args.context_reweight_mix is not None and not 0.0 <= args.context_reweight_mix <= 1.0:
+        parser.error('--context-reweight-mix must be in [0, 1]')
 
     main(args)
