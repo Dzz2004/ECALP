@@ -54,6 +54,7 @@ def main(args):
                     image_features, text_features, args.k_text, args.k_image, args.k_fewshot,
                     args.gamma, args.alpha, fewshot_image_features=few_shot_image_features,
                     fewshot_labels=few_shot_labels, max_iter=args.num_iterations,
+                    include_image_image_edges=not getattr(args, 'disable_image_image_edges', False),
                     context_reweight=getattr(args, 'context_reweight', True))
 
                 # ----------------- Accuracy Calculation -----------------
@@ -112,6 +113,11 @@ if __name__ == '__main__':
     parser.add_argument('--gamma', type=float, default=10.0, help='Scaling factor for image-image similarity')
     parser.add_argument('--alpha', type=float, default=1.0, help='Weight for text-based predictions')
     parser.add_argument('--num_iterations', type=int, default=3, help='Number of label propagation iterations')
+    parser.add_argument(
+        '--disable_image_image_edges',
+        action='store_true',
+        help='Disable test image-to-image graph edges for ablation'
+    )
     parser.add_argument('--no-context-reweight', dest='context_reweight', action='store_false',
                         help='Use cosine similarity for test image-to-image edges (default: context reweighting)')
 
